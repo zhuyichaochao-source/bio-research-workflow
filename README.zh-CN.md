@@ -1,39 +1,45 @@
+# 生物科研工作流
+
 [English](README.md)
 
-## Linux 安装
+用 **`$bio-research-workflow`** 操作结构窗口，或根据已有科研文件衔接多款软件的分析步骤。[同一个 Skill](.agents/skills/bio-research-workflow/SKILL.md) 包含桌面操作说明和科研工作台的 JSON 调用协议。
 
-在 Ubuntu 24.04 中运行：
+| 使用方式 | 仓库提供的内容 | 运行条件 |
+| --- | --- | --- |
+| 在 Codex 中操作结构窗口 | [`bio_workflow` MCP 服务](server.py) 和 7 个结构工具 | 打开 PyMOL 窗口并启用 [Agentic PyMOL 插件](https://github.com/Arcadia-Science/agentic-pymol) |
+| 接入多软件科研工作台 | [Agent 执行循环](.agents/skills/bio-research-workflow/scripts/agent_loop.py) 和模型提示词 | 宿主提供模型、可用软件列表、文件读取器和操作接口 |
+
+工作台可以按已接入的接口在 PyMOL、VMD、Open Babel、OpenMM、GROMACS、NAMD、CHARMM 和 BLAST+ 之间切换。仓库不附带上述软件、模型权重、研究数据集或在线服务。
+
+## 先验证多软件工作流
+
+用 Python 3.10 或更新版本在仓库根目录运行下面的命令。测试只使用标准库，无需安装桌面软件或配置模型密钥。
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+[执行循环测试](tests/test_agent_loop.py) 用预设的模型动作和示例数据演示了如何根据第一份回执决定下一步。例如，先读出日志中温度最高的步号，再按项目步长换算时间，最后到第二份数据里查该时间的密度。测试还检查追问、回读、重复失败和执行步数上限。
+
+接入自己的工作台时，请保留[整个 Skill 目录](.agents/skills/bio-research-workflow)。从 `scripts/agent_loop.py` 调用 `system_prompt(menu)`，只传入当前可用的软件。调用 `run_turn` 时，由宿主提供模型推理函数 `decide`、校验软件并返回接口的 `dispatch` 和校验参数后执行的 `execute`。有对话归档时可传入 `recall`。工具选择和回执只在同一工作区内沿用。训练和评测可用 `protocol_sha256()` 核对宿主协议版本。
+
+## 在 Linux 上连接结构窗口
+
+从 GitHub 的 **Code** 菜单复制克隆地址，将仓库克隆到 `bio-research-workflow` 目录。在装有 Conda 的 Ubuntu 24.04 上，从仓库根目录执行以下命令。
 
 ```bash
 sudo apt update
 sudo apt install git python3-venv
-conda create -y -n codex-pymol-desktop -c conda-forge python=3.11 pymol-open-source=3.1
-git clone https://github.com/zhuyichaochao-source/codex-pymol.git
-cd codex-pymol
+conda create -y -n bio-workflow-desktop -c conda-forge python=3.11 pymol-open-source=3.1
 bash install-linux.sh
+conda run -n bio-workflow-desktop pymol
 ```
 
-使用已安装的 Conda 运行 `conda run -n codex-pymol-desktop pymol` 打开窗口，将安装程序最后输出的 `run` 命令粘贴到 PyMOL 命令栏。然后在 Codex 中信任并打开本仓库，新建聊天，即可调用下面的示例。Linux 复测命令见英文首页。
+将安装程序最后输出的 `run /绝对路径/start_bridge.py` 命令粘贴到窗口命令栏。每次重新打开窗口都要重新运行这条命令。安装程序使用项目内的虚拟环境，并生成项目级 MCP 配置。
 
-# Codex 控制 PyMOL · v0.1.0-beta.1
+## 在 Windows 上连接结构窗口
 
-在 Codex 里用中文操作当前 PyMOL 窗口。这个仓库提供一个项目级 [skill](.agents/skills/pymol-control/SKILL.md)、一个含 7 个工具的 [MCP 服务](server.py)，以及可以离线运行的双链示例。Codex 负责理解请求，MCP 服务通过本机回环连接调用 PyMOL。窗口端和认证使用 [Agentic PyMOL](https://github.com/Arcadia-Science/agentic-pymol/tree/aa6a3b5bf5602d8327129740f0a2cd6e6463fed7)。
-
-## 试一句中文指令
-
-在 Codex 中打开并信任本仓库，按下文接入 MCP，在目标窗口开启监听。然后输入：
-
-> 用 $pymol-control 加载仓库里的 examples/two_chains.pdb，命名为 demo。A 链只显示为海蓝色棒状，B 链只显示为橙色球状。聚焦 demo，测量两条链各自 1 号残基的 Cα 间距，给我看图。
-
-示例是为检验操作而构造的三个甘氨酸。A 链有 8 个原子，B 链有 4 个原子。两个指定 Cα 的坐标分别为 (0, 0, 0) 和 (0, 5, 0)，所以 state 1 中的距离应为 **5.00 Å**。下图由同一套 MCP 工具从 PyMOL 回读。
-
-![示例中海蓝色棒状的 A 链和橙色球状的 B 链](examples/preview.png)
-
-## 接入本机
-
-### 1. 配置 Codex 端
-
-需要 Python 3.10 或更高版本，以及 Git。在仓库根目录的 PowerShell 运行：
+先安装 Python 3.10 或更新版本和 Git。在仓库根目录的 PowerShell 中运行以下命令。
 
 ```powershell
 python -m venv .venv
@@ -41,46 +47,46 @@ python -m venv .venv
 .\.venv\Scripts\python.exe configure.py
 ```
 
-如果已有安装了兼容 MCP SDK 和该版本 Agentic PyMOL 的 Python，可以直接用那个解释器运行 `configure.py`。脚本把解释器和 `server.py` 的绝对路径写进本仓库的 `.codex/config.toml`。该文件由 Git 忽略。移动仓库后需要更新这两个路径。若发现已有不同配置，脚本会打印可手动合并的配置段。
-
-在该仓库里新开 Codex 聊天即可发现 `$pymol-control` 和名为 `pymol_beta` 的 MCP 服务。配置和 skill 都在项目范围内。模型调用沿用当前 Codex 会话，本服务无需模型 API key。参见 [Codex 项目配置](https://developers.openai.com/codex/config-basic/) 和 [Codex skills](https://developers.openai.com/codex/skills/)。
-
-### 2. 连接 PyMOL 窗口
-
-已有 Agentic PyMOL 插件时，在你要控制的窗口里点 **Plugin → agentic-pymol plugin → Start Listening**。默认端口为 `127.0.0.1:9877`。初次使用时可在任意单独目录获取与本项目匹配的窗口端源码：
+如果已有 Agentic PyMOL 插件，在目标窗口选择 **Plugin → agentic-pymol plugin → Start Listening**。初次使用时，可在单独的目录取得匹配版本的插件。
 
 ```powershell
 git clone https://github.com/Arcadia-Science/agentic-pymol.git
 git -C agentic-pymol checkout --detach aa6a3b5bf5602d8327129740f0a2cd6e6463fed7
 ```
 
-在 PyMOL 的 **Plugin Manager → Install New Plugin → Choose file** 选择该源码中的 `pymol_plugin/__init__.py`，然后开启监听。插件和 MCP 服务使用同一用户的本地认证。每次重新打开 PyMOL，都需在目标窗口开启监听。若使用自定义端口，在项目配置中加入以下段落，将端口改为插件实际使用的值。参见 [上游插件说明](https://github.com/Arcadia-Science/agentic-pymol/blob/aa6a3b5bf5602d8327129740f0a2cd6e6463fed7/README.md)。
+在窗口的 **Plugin Manager → Install New Plugin → Choose file** 中选择插件源码里的 `pymol_plugin/__init__.py`，再开启监听。插件和 MCP 服务使用同一用户的本地认证，默认端口为 `127.0.0.1:9877`。自定义端口时，将以下配置中的数值改为插件实际使用的端口。
 
 ```toml
-[mcp_servers.pymol_beta.env]
+[mcp_servers.bio_workflow.env]
 PYMOL_MCP_PORT = "9878"
 ```
 
-先问“当前窗口里有哪些对象和链？”。空窗口应返回空对象列表；连接被拒绝时，检查目标窗口是否已开启监听，以及两端端口是否一致。
+## 在 Codex 中试用
 
-## MCP 工具
+在 Codex 中信任并打开本仓库，新建聊天即可使用 `$bio-research-workflow` 和名为 `bio_workflow` 的 MCP 服务。服务端使用当前会话，无需另配模型密钥。`configure.py` 将当前解释器和 `server.py` 的绝对路径写到本机 `.codex/config.toml`。从旧版升级或移动仓库后，若已有不同配置，按脚本打印的内容替换原结构服务配置，保留其他设置，然后重开会话。
 
-| 工具 | 操作或回读 |
+> 用 $bio-research-workflow 加载 examples/two_chains.pdb，命名为 demo。A 链只显示为海蓝色棒状，B 链只显示为橙色球状。聚焦 demo，测量两条链各自 1 号残基的 Cα 间距，给我看图。
+
+示例有三个甘氨酸。A 链有 8 个原子，B 链有 4 个原子。两端的坐标分别为 (0, 0, 0) 和 (0, 5, 0)，所以第一个状态的距离应为 **5.00 Å**。
+
+![结构窗口中的双链示例](examples/preview.png)
+
+| MCP 工具 | 操作或回读 |
 | --- | --- |
-| `inspect_scene` | 列出当前窗口中的对象、类型、命名选区和 state |
-| `inspect_selection` | 返回选区涉及的对象、链和拓扑原子数，允许空选区 |
-| `load_structure` | 加载本地 PDB、CIF 或 mmCIF，回传实际原子数、链和状态数。同名对象会报错 |
-| `style_selection` | 按选区着色、增加或替换表示，返回实际匹配该颜色或表示的原子数 |
-| `focus_selection` | 将非空选区放入视野，返回 18 项 PyMOL 相机参数 |
-| `measure_distance` | 用指定 state 或当前 state 测量两个单原子的距离，单位为 Å |
-| `preview_scene` | 从当前相机做光线追踪渲染，以 MCP 图像内容返回 PNG 像素 |
+| `inspect_scene` | 列出对象、类型、命名选区和当前状态 |
+| `inspect_selection` | 返回选区涉及的对象、链和原子数，允许空选区 |
+| `load_structure` | 载入本地 PDB、CIF 或 mmCIF，核对实际原子数、链和状态数 |
+| `style_selection` | 为选区着色或修改表示方式，返回命中数 |
+| `focus_selection` | 聚焦非空选区，返回相机参数 |
+| `measure_distance` | 测量指定状态下两个单原子的距离，单位为 Å |
+| `preview_scene` | 渲染当前视角并通过 MCP 返回 PNG |
 
-## 复测
+## 复测桌面工具
 
-从仓库根目录运行下面的命令。第一个解释器需要 MCP 依赖，`--pymol-python` 指向能 `import pymol` 的解释器，`--plugin-root` 指向上游源码根目录。测试自行启动一个临时 PyMOL，分配独立端口和临时认证，结束时关闭该进程。
+Linux 命令见[英文说明](README.md#connect-the-desktop-viewer-on-linux)。在 Windows 上，`--structure-python` 指向能导入 `pymol` 的解释器，`--plugin-root` 指向上游源码根目录。
 
 ```powershell
-.\.venv\Scripts\python.exe tests/smoke.py --pymol-python "C:\path\to\PyMOL\env\python.exe" --plugin-root "C:\path\to\agentic-pymol"
+.\.venv\Scripts\python.exe tests/smoke.py --structure-python "C:\path\to\viewer\python.exe" --plugin-root "C:\path\to\agentic-pymol"
 ```
 
-默认使用无窗口 PyMOL。加 `--gui` 可复测桌面窗口，加 `--preview sample.png` 可将 MCP 回传的图片写入一个新文件。测试通过标准 MCP 客户端握手、发现和调用全部工具，检查重复对象名、空选区、多原子测距、颜色依赖选区、PNG 图像块、mmCIF 载入和双状态 PDB。双状态样例的同一对原子在第二个 state 应相距 **9.00 Å**。
+测试会启动独立的临时进程，使用独立端口和临时认证，结束时关闭该进程。默认采用无窗口模式。加 `--gui` 可复测桌面窗口，加 `--preview sample.png` 可将 MCP 回传的图像写入新文件。测试覆盖所有 7 个工具，并核对重复对象名、空选区、多原子测距、颜色依赖选区、PNG 回读、mmCIF 载入和双状态 PDB。双状态示例的同一对原子在第二个状态应相距 **9.00 Å**。

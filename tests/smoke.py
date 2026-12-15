@@ -1,4 +1,4 @@
-"""Exercise the shipped tools over MCP stdio against a fresh, real PyMOL process."""
+"""Exercise the workflow tools over MCP stdio against an isolated structure viewer."""
 
 import argparse
 import asyncio
@@ -31,8 +31,9 @@ async def exercise(port, token, preview, workdir):
     async with stdio_client(params) as (read, write), ClientSession(
         read, write, read_timeout_seconds=timedelta(seconds=75)
     ) as session:
-        await session.initialize()
-        print("Connected to the MCP server.", flush=True)
+        handshake = await session.initialize()
+        assert handshake.serverInfo.name == "bio_workflow"
+        print("Connected to bio_workflow.", flush=True)
         assert {tool.name for tool in (await session.list_tools()).tools} == TOOLS
 
         async def call(name, **kwargs):
@@ -114,7 +115,7 @@ async def exercise(port, token, preview, workdir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pymol-python", required=True, type=Path, help="Interpreter that imports pymol")
+    parser.add_argument("--structure-python", required=True, type=Path, help="Interpreter that imports pymol")
     parser.add_argument("--plugin-root", required=True, type=Path, help="Checkout containing pymol_plugin/")
     parser.add_argument("--gui", action="store_true", help="Use an isolated desktop window")
     parser.add_argument("--preview", type=Path, help="Write the returned PNG to a new file")
@@ -122,21 +123,21 @@ def main():
     token = secrets.token_urlsafe(32)
     with tempfile.TemporaryDirectory() as tmp:
         ready = Path(tmp) / "port"
-        log = Path(tmp) / "pymol.log"
+        log = Path(tmp) / "structure-viewer.log"
         env = dict(os.environ, PYMOL_MCP_TOKEN=token,
-                   CODEX_PYMOL_TEST_READY=str(ready),
-                   CODEX_PYMOL_TEST_PLUGIN_ROOT=str(args.plugin_root.resolve()))
+                   BIO_WORKFLOW_TEST_READY=str(ready),
+                   BIO_WORKFLOW_TEST_PLUGIN_ROOT=str(args.plugin_root.resolve()))
         flags = "-qk" if args.gui else "-cqkK"
-        argv = [str(args.pymol_python.resolve()), "-m", "pymol", flags, str(ROOT / "tests/start_listener.py")]
+        argv = [str(args.structure_python.resolve()), "-m", "pymol", flags, str(ROOT / "tests/start_listener.py")]
         with log.open("wb") as out:
             process = subprocess.Popen(argv, cwd=tmp, env=env, stdout=out, stderr=out)
         try:
             timeout = time.monotonic() + 35
             while not ready.exists():
                 if process.poll() is not None or time.monotonic() > timeout:
-                    raise RuntimeError("PyMOL startup failed:\n" + log.read_text(errors="replace"))
+                    raise RuntimeError("Structure viewer startup failed:\n" + log.read_text(errors="replace"))
                 time.sleep(.1)
-            print("Isolated PyMOL listener is ready.", flush=True)
+            print("Isolated structure listener is ready.", flush=True)
             asyncio.run(exercise(ready.read_text(encoding="ascii"), token, args.preview, Path(tmp)))
         finally:
             if process.poll() is None:

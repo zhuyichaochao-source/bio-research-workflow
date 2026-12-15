@@ -14,7 +14,7 @@ def main():
     # Use the venv interpreter path itself, including when it is a symlink.
     python = json.dumps(sys.executable, ensure_ascii=False)
     server = json.dumps(str(root / "server.py"), ensure_ascii=False)
-    entry = f"[mcp_servers.pymol_beta]\ncommand = {python}\nargs = [{server}]\n"
+    entry = f"[mcp_servers.bio_workflow]\ncommand = {python}\nargs = [{server}]\n"
     config.parent.mkdir(exist_ok=True)
     try:
         with config.open("x", encoding="utf-8") as output:
@@ -22,7 +22,7 @@ def main():
     except FileExistsError:
         if config.read_text(encoding="utf-8") != entry:
             raise SystemExit(f"Existing project config at {config}. Merge this entry manually:\n\n{entry}")
-    print(f"Configured pymol_beta in {config}")
+    print(f"Configured bio_workflow in {config}")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Codex tools for a desktop PyMOL session with the Agentic PyMOL plugin."""
+"""Structure tools for the Bio Research Workflow desktop adapter."""
 
 import os
 import re
@@ -14,7 +14,7 @@ from agentic_pymol.client import PyMOLClient
 from mcp.server.fastmcp import FastMCP, Image
 from pydantic import Field
 
-mcp = FastMCP("pymol_beta")
+mcp = FastMCP("bio_workflow")
 session_lock = Lock()
 Selection = Annotated[str, Field(min_length=1)]
 State = Annotated[int, Field(ge=1)]
@@ -24,7 +24,7 @@ PixelSize = Annotated[int, Field(ge=64, le=1600)]
 
 @contextmanager
 def desktop() -> Iterator:
-    # Each tool owns its connection. Reopening PyMOL between requests is supported.
+    # Each tool owns its connection. Reopening the viewer between requests is supported.
     with session_lock:
         client = PyMOLClient(port=int(os.environ.get("PYMOL_MCP_PORT", "9877")))
 
@@ -119,7 +119,7 @@ def style_selection(
         if color is not None and (
             not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", color) or call("get_color_index", color) < 0
         ):
-            raise ValueError(f"Unknown PyMOL color name: {color}")
+            raise ValueError(f"Unknown structure color name: {color}")
         # Freeze membership before changing color/representation-dependent selections.
         target = "_cx_style_" + uuid4().hex
         try:
@@ -170,7 +170,7 @@ def preview_scene(width: PixelSize = 640, height: PixelSize = 480) -> Image:
         call("png", str(target), width=width, height=height, ray=1, quiet=1)
         data = target.read_bytes()
         if not data.startswith(b"\x89PNG\r\n\x1a\n"):
-            raise ValueError("PyMOL did not return a PNG image.")
+            raise ValueError("The viewer did not return a PNG image.")
         return Image(data=data, format="png")
 
 
